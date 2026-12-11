@@ -66,3 +66,72 @@ test('fila continua após erro do worker', async () => {
   await tick(); await tick();
   assert.deepEqual(calls, ['a', 'b']);
 });
+
+// ---- Task 2: prompt e leitura ----
+
+test('buildPrompt inclui documento, instruções e trecho', () => {
+  const p = core.buildPrompt({ doc: 'Analista de dados, 5 anos na Ambev', instructions: 'falar simples', transcript: 'So tell me about yourself', recent: [] });
+  assert.match(p, /<documento>/);
+  assert.match(p, /Analista de dados, 5 anos na Ambev/);
+  assert.match(p, /falar simples/);
+  assert.match(p, /So tell me about yourself/);
+  assert.match(p, /TIPO:/);
+});
+
+test('buildPrompt limita recent a 2', () => {
+  const p = core.buildPrompt({ doc: 'x', instructions: '', transcript: 'now', recent: ['primeiro-velho', 'segundo', 'terceiro'] });
+  assert.doesNotMatch(p, /primeiro-velho/);
+  assert.match(p, /segundo/);
+  assert.match(p, /terceiro/);
+});
+
+test('buildPrompt sem documento avisa', () => {
+  const p = core.buildPrompt({ doc: '', instructions: '', transcript: 'What is SQL?', recent: [] });
+  assert.match(p, /sem documento/);
+});
+
+const FULL = `TIPO: pergunta
+ORIGEM: documento
+PERGUNTA: Tell me about a time you handled conflict.
+TRADUCAO: Fale de uma vez em que você lidou com um conflito.
+RESPOSTA: In my last job, two colleagues disagreed about a deadline. I talked to both and we found a plan.
+PRONUNCIA: colleague = cálig; deadline = dédlain`;
+
+test('parseAnswer completo', () => {
+  const r = core.parseAnswer(FULL);
+  assert.equal(r.isQuestion, true);
+  assert.equal(r.source, 'documento');
+  assert.equal(r.question, 'Tell me about a time you handled conflict.');
+  assert.equal(r.translation, 'Fale de uma vez em que você lidou com um conflito.');
+  assert.match(r.answer, /^In my last job/);
+  assert.deepEqual(r.pronunciation, [{ word: 'colleague', sayAs: 'cálig' }, { word: 'deadline', sayAs: 'dédlain' }]);
+});
+
+test('parseAnswer ignorar', () => {
+  assert.equal(core.parseAnswer('TIPO: ignorar').isQuestion, false);
+});
+
+test('parseAnswer parcial', () => {
+  const partial = FULL.slice(0, FULL.indexOf('I talked'));
+  const r = core.parseAnswer(partial);
+  assert.equal(r.isQuestion, true);
+  assert.equal(r.answer, 'In my last job, two colleagues disagreed about a deadline.');
+  assert.deepEqual(r.pronunciation, []);
+});
+
+test('parseAnswer lixo', () => {
+  for (const s of ['blá', '', undefined]) {
+    const r = core.parseAnswer(s);
+    assert.equal(r.isQuestion, false);
+  }
+});
+
+test('parseAnswer tolera variações', () => {
+  const s = "```\ntipo: Pergunta\norigem: Geral\npergunta: What is an index?\ntradução: O que é um índice?\nresposta: An index makes queries faster.\nIt works like a book index.\npronúncia: queries = quíris\n```";
+  const r = core.parseAnswer(s);
+  assert.equal(r.isQuestion, true);
+  assert.equal(r.source, 'geral');
+  assert.equal(r.translation, 'O que é um índice?');
+  assert.equal(r.answer, 'An index makes queries faster. It works like a book index.');
+  assert.deepEqual(r.pronunciation, [{ word: 'queries', sayAs: 'quíris' }]);
+});
