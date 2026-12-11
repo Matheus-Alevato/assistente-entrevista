@@ -135,3 +135,32 @@ test('parseAnswer tolera variações', () => {
   assert.equal(r.answer, 'An index makes queries faster. It works like a book index.');
   assert.deepEqual(r.pronunciation, [{ word: 'queries', sayAs: 'quíris' }]);
 });
+
+// ---- Correções da revisão final ----
+
+test('parseAnswer não mostra rótulo pela metade durante o streaming', () => {
+  const r1 = core.parseAnswer('TIPO: pergunta\nORIGEM: geral\nPERGUNTA: What is SQL?\nTRADU');
+  assert.equal(r1.question, 'What is SQL?');
+  const r2 = core.parseAnswer('TIPO: pergunta\nORIGEM: geral\nPERGUNTA: Q\nTRADUCAO: T\nRESPOSTA: I like data.\nPRON');
+  assert.equal(r2.answer, 'I like data.');
+});
+
+test('parseAnswer aceita rótulos com markdown', () => {
+  for (const s of ['**TIPO:** pergunta\n**RESPOSTA:** Hi there.', '- TIPO: pergunta\n- RESPOSTA: Hi there.', '## TIPO: pergunta\nRESPOSTA: Hi there.']) {
+    const r = core.parseAnswer(s);
+    assert.equal(r.isQuestion, true, s);
+    assert.equal(r.answer, 'Hi there.', s);
+  }
+});
+
+test('parseAnswer ignora rótulos herdados de Object', () => {
+  const r = core.parseAnswer('TIPO: pergunta\nRESPOSTA: Hi.\ntoString: x');
+  assert.equal(r.answer, 'Hi. toString: x');
+});
+
+test('buildPrompt inclui respostas já mostradas para ignorar a leitura do candidato', () => {
+  const p = core.buildPrompt({ doc: 'x', instructions: '', transcript: 'I love data', recent: [], shown: ['velha', 'I love turning data into decisions.', 'nova'] });
+  assert.doesNotMatch(p, /velha/);
+  assert.match(p, /I love turning data into decisions\./);
+  assert.match(p, /lendo em voz alta/);
+});

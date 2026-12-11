@@ -12,6 +12,7 @@ const el = {
 const LS_KEY = 'assistente-entrevista:v1';
 const state = { doc: '', instructions: '', pauseMs: 1500 };
 const sentRecently = [];
+const shownAnswers = [];
 let dictation = null;
 let sample = null;
 let listening = false;
@@ -48,7 +49,7 @@ async function initStore() {
 }
 
 function applyState(obj) {
-  if (!obj) return;
+  if (!obj) { showDocWarning(); return; }
   state.doc = typeof obj.doc === 'string' ? obj.doc : '';
   state.instructions = typeof obj.instructions === 'string' ? obj.instructions : '';
   const p = Number(obj.pauseMs);
@@ -125,23 +126,29 @@ async function answer(transcript) {
       : 'O Claude ainda não está disponível nesta página. Abra pelo claude.ai.');
     return;
   }
+  // Usa o que está na tela agora, mesmo sem clicar em Salvar.
+  state.doc = el.doc.value;
+  state.instructions = el.ins.value;
   const recent = sentRecently.slice(-2);
+  const shown = shownAnswers.slice(-2);
   sentRecently.push(transcript);
   if (sentRecently.length > 5) sentRecently.shift();
 
   el.busy.hidden = false;
   let card = null;
+  let lastAnswer = '';
   const render = text => {
     const r = parseAnswer(text);
     if (!r.isQuestion || !(r.question || r.answer)) return;
     if (!card) { card = makeCard(); promoteCard(card); }
     fillCard(card, r);
+    lastAnswer = r.answer;
   };
   try {
-    const prompt = buildPrompt({ doc: state.doc, instructions: state.instructions, transcript, recent });
+    const prompt = buildPrompt({ doc: state.doc, instructions: state.instructions, transcript, recent, shown });
     const res = await sample(prompt, { modelTier: 'quick', cache: false, onText: ({ text }) => render(text) });
     render(res.text);
-    setStatus('');
+    if (lastAnswer) { shownAnswers.push(lastAnswer); if (shownAnswers.length > 5) shownAnswers.shift(); }
   } catch (e) {
     if (e && e.text) render(e.text);
     if (e?.code === 'rate_limited') setStatus('Muitas perguntas seguidas. Espere alguns segundos.');
