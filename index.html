@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente de Entrevista</title>
+<meta name="claude:search" content="Assistente de entrevista de emprego em inglês que escuta a chamada pelo microfone e sugere respostas. Mostra a pergunta do entrevistador, a tradução para português, uma resposta curta em inglês para ler em voz alta e dicas de pronúncia. Funciona como um teleprompter ou cola de entrevista baseada no currículo do candidato.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#f2f7f4);--soft:light-dark(#5d6661,#9fb3a8);--em:#00a86b;--em-ink:#fff;--pink:light-dark(#ffd6e0,#3a1d26);--pink-ink:light-dark(#3a0f1c,#ffd6e0);--line:light-dark(#e3e7e5,#163327);--card:light-dark(#fff,#071f15)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+header{background:var(--em);color:var(--em-ink)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 18px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:18px 0}
+h1{font-weight:800;font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;flex:1 1 280px}
+#mic{font:inherit;font-weight:800;font-size:19px;min-height:56px;padding:0 26px;border-radius:999px;border:3px solid #fff;background:#fff;color:#04140d;cursor:pointer}
+#mic.on{background:#04140d;color:#fff;border-color:#fff}
+#mic.on::before{content:"";display:inline-block;width:12px;height:12px;border-radius:50%;background:#ff5c7a;margin-right:10px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){#mic.on::before{animation:none}}
+#mic:focus-visible,button:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ff5c7a;outline-offset:2px}
+.status{font-size:15px;padding:0 0 14px;opacity:.95}
+.status:empty{display:none}
+details.prep{background:var(--pink);color:var(--pink-ink)}
+details.prep summary{cursor:pointer;font-weight:600;padding:14px 0;min-height:44px;list-style-position:inside}
+.prep .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;padding-bottom:18px}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:6px}
+textarea,input[type=text]{width:100%;font:16px/1.45 inherit;font-family:inherit;padding:10px 12px;border:2px solid currentColor;border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:170px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.btn{font:inherit;font-weight:600;font-size:16px;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+.btn.solid{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{font-size:14px;color:inherit;opacity:.8;margin:6px 0 0}
+main{padding-top:22px}
+.card{border:2px solid var(--line);border-radius:16px;padding:22px;background:var(--card)}
+.card.current{border-color:var(--em);border-width:3px}
+.q{font-size:19px;font-weight:600;margin:0}
+.tr{color:var(--soft);margin:4px 0 0}
+.ans{font-size:clamp(24px,3.4vw,32px);line-height:1.35;font-weight:600;margin:16px 0 0}
+.pron{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;list-style:none}
+.pron li{background:var(--pink);color:var(--pink-ink);border-radius:8px;padding:4px 10px;font-size:16px}
+.pron b{font-weight:800}
+.src{display:inline-block;font-size:13px;font-weight:600;border-radius:6px;padding:2px 8px;margin-bottom:10px;background:var(--em);color:var(--em-ink)}
+.src.geral{background:var(--ink);color:var(--bg)}
+.empty{color:var(--soft);text-align:center;padding:42px 18px;border:2px dashed var(--line);border-radius:16px}
+.empty b{color:var(--ink)}
+.ask{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.ask input{flex:1 1 240px}
+#hist h2{font-size:15px;font-weight:600;color:var(--soft);margin:26px 0 10px}
+#hist .card{margin-bottom:12px;padding:16px}
+#hist .ans{font-size:19px;margin-top:8px}
+#hist .pron{display:none}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:2px solid var(--line)}
+footer .wrap{display:flex;gap:14px;align-items:center;min-height:64px;padding-top:8px;padding-bottom:8px}
+#live{flex:1;font-size:15px;color:var(--ink);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#live i{color:var(--soft)}
+#busy{font-size:14px;font-weight:600;color:var(--em);white-space:nowrap}
+.pause{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
+.pause input{width:110px;accent-color:var(--em)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Assistente de entrevista</h1>
+      <button id="mic" type="button" hidden>Começar a ouvir</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+  </div>
+</header>
+
+<details class="prep" id="prep" open>
+  <summary class="wrap">Seu material</summary>
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <label for="doc">Currículo, histórias e respostas preparadas</label>
+        <textarea id="doc" placeholder="Cole aqui seu currículo, projetos, conquistas com números, histórias no formato situação-ação-resultado, motivos para querer a vaga..."></textarea>
+        <div class="row">
+          <label class="btn" for="file" style="margin:0;display:inline-flex;align-items:center">Carregar .txt / .md</label>
+          <input id="file" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+        </div>
+      </div>
+      <div>
+        <label for="ins">Instruções (opcional)</label>
+        <textarea id="ins" placeholder="Ex.: vaga de analista de dados pleno na empresa X; quero soar confiante mas humilde; evitar palavras muito longas."></textarea>
+        <div class="row">
+          <button class="btn solid" id="save" type="button">Salvar</button>
+          <button class="btn" id="test" type="button">Testar com uma pergunta</button>
+        </div>
+        <p class="hint" id="saved"></p>
+      </div>
+    </div>
+  </div>
+</details>
+
+<main class="wrap">
+  <div id="current">
+    <div class="empty"><b>Nenhuma pergunta ainda.</b><br>Clique em “Começar a ouvir” e deixe a chamada no viva-voz perto do computador. Antes da entrevista, use “Testar com uma pergunta” para liberar o acesso ao Claude.</div>
+  </div>
+  <form class="ask" id="askForm">
+    <input type="text" id="askInput" placeholder="Digite a pergunta se o microfone falhar e aperte Enter" aria-label="Digitar pergunta">
+    <button class="btn" type="submit">Enviar</button>
+    <button class="btn" type="button" id="now">Responder agora</button>
+  </form>
+  <section id="hist" hidden><h2>Anteriores</h2><div id="histList"></div></section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div id="live"><i>O que o microfone ouvir aparece aqui.</i></div>
+    <span id="busy" hidden>Pensando…</span>
+    <label class="pause" for="pause">Pausa <input type="range" id="pause" min="800" max="4000" step="100" value="1500"><span id="pauseV">1,5 s</span></label>
+  </div>
+</footer>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
